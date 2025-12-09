@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="color-scheme" content="dark only">
+    <meta name="theme-color" content="#000000">
+    <title>Reflective Glass Calculator</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #000000;
+            /* Deep, dark background */
+            background-image: radial-gradient(circle at 50% 120%, #1a0c05 0%, #000000 60%);
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* --- THE EDGE REFLECTION MIXIN --- */
+        /* 
+           This logic applies:
+           1. White highlight on Top/Left (inset 1px)
+           2. Orange rim light on Bottom/Right (inset -1px)
+        */
+        :root {
+            --edge-highlight: inset 1px 1px 1px rgba(255, 255, 255, 0.1); 
+            --edge-reflection: inset -1.5px -1.5px 2px rgba(249, 115, 22, 0.35); /* Orange-500 tone */
+        }
+
+        /* The Main Calculator Container */
+        .glass-panel {
+            background: rgba(18, 18, 18, 0.85);
+            backdrop-filter: blur(30px);
+            -webkit-backdrop-filter: blur(30px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            
+            /* Outer shadow + Internal Orange Rim Light on bottom right */
+            box-shadow: 
+                0 0 80px rgba(0, 0, 0, 1), 
+                var(--edge-highlight),
+                var(--edge-reflection);
+                
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* The Internal Glow (Top Left Light Source) */
+        .internal-glow {
+            position: absolute;
+            top: -120px;
+            left: -120px;
+            width: 400px;
+            height: 400px;
+            background: radial-gradient(circle, rgba(255, 140, 0, 0.15) 0%, transparent 65%);
+            filter: blur(50px);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* The Display Screen */
+        .glass-display {
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.02);
+            /* Sharp orange reflection on the bottom right of the input box */
+            box-shadow: inset 0 2px 10px rgba(0,0,0,0.5), var(--edge-reflection);
+        }
+
+        /* Button Styling */
+        .btn-base {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 500;
+            border-radius: 9999px; /* Pill Shape */
+            transition: all 0.2s;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            z-index: 10;
+            
+            /* Default Edge Effect for all buttons */
+            box-shadow: var(--edge-highlight), var(--edge-reflection);
+            border: 1px solid rgba(255,255,255,0.03);
+        }
+        
+        .btn-base:active {
+            transform: scale(0.95);
+            /* Dim the reflection when pressed */
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.5); 
+        }
+
+        /* Number Buttons (Dark) */
+        .btn-dark {
+            background: rgba(45, 45, 45, 0.5);
+            color: #ffffff;
+            font-size: 1.8rem;
+        }
+        .btn-dark:hover { 
+            background: rgba(70, 70, 70, 0.6); 
+            box-shadow: var(--edge-highlight), inset -1.5px -1.5px 4px rgba(249, 115, 22, 0.5); /* Stronger orange on hover */
+        }
+
+        /* Operator Buttons (Orange) */
+        .btn-orange {
+            background: #ff9f0a;
+            color: #ffffff;
+            font-size: 2rem;
+            font-weight: 600;
+            /* Different shadow for the orange button to make it pop */
+            box-shadow: 0 5px 15px rgba(255, 159, 10, 0.2), inset 1px 1px 2px rgba(255,255,255,0.4), inset -1px -1px 2px rgba(180, 80, 0, 0.5);
+        }
+        .btn-orange:hover { background: #ffb340; }
+
+        /* Function Buttons (Gray) */
+        .btn-gray {
+            background: #a5a5a5;
+            color: #000000;
+            font-size: 1.5rem;
+            font-weight: 600;
+            /* Darker rim on gray buttons */
+            box-shadow: inset 1px 1px 2px rgba(255,255,255,0.4), inset -1px -1px 2px rgba(249, 115, 22, 0.2); 
+        }
+        .btn-gray:hover { background: #d4d4d2; }
+
+        .calc-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(5, 1fr);
+            gap: 14px; /* Slightly wider gap to show off the edges */
+            height: 100%;
+        }
+
+        /* Landscape Handling */
+        @media (orientation: landscape) and (max-height: 600px) {
+            .app-container {
+                flex-direction: row !important;
+                max-width: 95vw !important;
+                height: 92vh !important;
+                padding: 16px !important;
+            }
+            .display-section {
+                width: 35%;
+                height: 100%;
+                margin-bottom: 0 !important;
+                margin-right: 16px;
+                justify-content: center;
+            }
+            .keypad-section { width: 65%; height: 100%; }
+            .calc-grid { gap: 10px; }
+            .btn-base { font-size: 1.4rem; }
+            .internal-glow { top: -60px; left: -60px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Container -->
+    <div class="app-container glass-panel flex flex-col p-6 rounded-[40px] w-full max-w-[440px] h-[96vh]">
+        
+        <!-- Top Left Glow -->
+        <div class="internal-glow"></div>
+
+        <!-- Display Section -->
+        <div class="display-section mb-5 relative z-10 w-full flex flex-col justify-end">
+            <div id="previous" class="h-6 text-right text-orange-300/50 text-sm font-medium tracking-wider pr-4 mb-2"></div>
+            
+            <div class="glass-display w-full h-[18vh] min-h-[100px] rounded-[28px] flex items-center justify-end px-6">
+                <input type="text" id="result" value="0" readonly 
+                       class="w-full bg-transparent text-right text-6xl font-light text-white outline-none placeholder-white/20 drop-shadow-md">
+            </div>
+        </div>
+
+        <!-- Keypad -->
+        <div class="keypad-section flex-grow relative z-10">
+            <div class="calc-grid">
+                <!-- Row 1 -->
+                <button class="btn-base btn-gray" onclick="calculator.clear()">AC</button>
+                <button class="btn-base btn-gray" onclick="calculator.delete()">DEL</button>
+                <button class="btn-base btn-gray" onclick="calculator.chooseOperation('%')">%</button>
+                <button class="btn-base btn-orange" onclick="calculator.chooseOperation('÷')">÷</button>
+                
+                <!-- Row 2 -->
+                <button class="btn-base btn-dark" onclick="calculator.appendNumber('7')">7</button>
+                <button class="btn-base btn-dark" onclick="calculator.appendNumber('8')">8</button>
+                <button class="btn-base btn-dark" onclick="calculator.appendNumber('9')">9</button>
+                <button class="btn-base btn-orange" onclick="calculator.chooseOperation('×')">×</button>
+                
+                <!-- Row 3 -->
+                <button class="btn-base btn-dark" onclick="calculator.appendNumber('4')">4</button>
+                <button class="btn-base btn-dark" onclick="calculator.appendNumber('5')">5</button>
+                <button class="btn-base btn-dark" onclick="calculator.appendNumber('6')">6</button>
+                <button class="btn-base btn-orange" onclick="calculator.chooseOperation('-')">−</button>
+                
+                <!-- Row 4 -->
+                <button class="btn-base btn-dark" onclick="calculator.appendNumber('1')">1</button>
+                <button class="btn-base btn-dark" onclick="calculator.appendNumber('2')">2</button>
+                <button class="btn-base btn-dark" onclick="calculator.appendNumber('3')">3</button>
+                <button class="btn-base btn-orange" onclick="calculator.chooseOperation('+')">+</button>
+                
+                <!-- Row 5 -->
+                <button class="btn-base btn-dark col-span-2 pl-9 justify-start" onclick="calculator.appendNumber('0')">0</button>
+                <button class="btn-base btn-dark" onclick="calculator.appendNumber('.')">.</button>
+                <button class="btn-base btn-orange" onclick="calculator.compute()">=</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class Calculator {
+            constructor(previousOperandTextElement, currentOperandTextElement) {
+                this.previousOperandTextElement = previousOperandTextElement;
+                this.currentOperandTextElement = currentOperandTextElement;
+                this.clear();
+            }
+
+            clear() {
+                this.currentOperand = '0';
+                this.previousOperand = '';
+                this.operation = undefined;
+                this.shouldResetScreen = false;
+                this.updateDisplay();
+            }
+
+            delete() {
+                if (this.currentOperand === '0' || this.shouldResetScreen) return;
+                if (this.currentOperand.length === 1) {
+                    this.currentOperand = '0';
+                } else {
+                    this.currentOperand = this.currentOperand.toString().slice(0, -1);
+                }
+                this.updateDisplay();
+            }
+
+            appendNumber(number) {
+                if (this.shouldResetScreen) {
+                    this.currentOperand = '';
+                    this.shouldResetScreen = false;
+                }
+                if (number === '.' && this.currentOperand.includes('.')) return;
+                if (this.currentOperand.length > 10) return; // Limit length
+
+                if (this.currentOperand === '0' && number !== '.') {
+                    this.currentOperand = number.toString();
+                } else {
+                    this.currentOperand = this.currentOperand.toString() + number.toString();
+                }
+                this.updateDisplay();
+            }
+
+            chooseOperation(operation) {
+                if (this.currentOperand === '') return;
+                if (this.previousOperand !== '') {
+                    this.compute();
+                }
+                this.operation = operation;
+                this.previousOperand = this.currentOperand;
+                this.currentOperand = '';
+                this.updateDisplay();
+            }
+
+            compute() {
+                let computation;
+                const prev = parseFloat(this.previousOperand);
+                const current = parseFloat(this.currentOperand);
+                if (isNaN(prev) || isNaN(current)) return;
+                
+                switch (this.operation) {
+                    case '+': computation = prev + current; break;
+                    case '-': computation = prev - current; break;
+                    case '×': computation = prev * current; break;
+                    case '÷': computation = prev / current; break;
+                    case '%': computation = prev % current; break;
+                    default: return;
+                }
+                
+                this.currentOperand = computation;
+                this.operation = undefined;
+                this.previousOperand = '';
+                this.shouldResetScreen = true;
+                this.updateDisplay();
+            }
+
+            getDisplayNumber(number) {
+                const stringNumber = number.toString();
+                const integerDigits = parseFloat(stringNumber.split('.')[0]);
+                const decimalDigits = stringNumber.split('.')[1];
+                let integerDisplay;
+                if (isNaN(integerDigits)) {
+                    integerDisplay = '';
+                } else {
+                    integerDisplay = integerDigits.toLoc
